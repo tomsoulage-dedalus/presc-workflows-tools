@@ -49,7 +49,6 @@ async function getSettings() {
         replaceExisting: stored.replaceExisting === true,
         showJiraLinks: stored.showJiraLinks !== false,
         showJenkins: stored.showJenkins === true,
-        jenkinsRepositories: stored.jenkinsRepositories,
         jenkinsLabels: stored.jenkinsLabels
     };
 }

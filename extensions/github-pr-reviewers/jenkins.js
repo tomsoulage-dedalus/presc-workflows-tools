@@ -300,8 +300,7 @@
             remove();
         }
         const match = /^\/([^/]+)\/([^/]+)\//.exec(location.pathname);
-        if (settings?.showJenkins !== true || !match ||
-            !settings.jenkinsRepositories.some((repo) => repo.toLowerCase() === `${match[1]}/${match[2]}`.toLowerCase())) {
+        if (settings?.showJenkins !== true || !match) {
             return;
         }
         const context = { owner: match[1], repo: match[2] };
@@ -371,7 +370,7 @@
         document.addEventListener(name, schedule));
     window.addEventListener('popstate', schedule);
     chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === 'local' && ['token', 'showJenkins', 'jenkinsRepositories', 'jenkinsLabels'].some((key) => changes[key])) {
+        if (area === 'local' && ['token', 'showJenkins', 'jenkinsLabels'].some((key) => changes[key])) {
             loadSettings();
         }
     });

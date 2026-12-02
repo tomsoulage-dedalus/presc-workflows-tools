@@ -60,8 +60,7 @@ const JenkinsTools = (() => {
             throw new Error('Parametres de pull request invalides.');
         }
         const settings = await getSettings();
-        if (!settings.showJenkins ||
-            !settings.jenkinsRepositories.some((entry) => entry.toLowerCase() === `${owner}/${repo}`.toLowerCase())) {
+        if (!settings.showJenkins) {
             return [];
         }
         requireToken(settings);

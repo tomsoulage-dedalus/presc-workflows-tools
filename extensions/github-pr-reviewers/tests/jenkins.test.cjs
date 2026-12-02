@@ -195,17 +195,36 @@ for (const [name, options] of [
     });
 }
 
-test('disabled feature and excluded repository make no network calls', async () => {
+test('disabled feature makes no network calls', async () => {
     for (const settings of [
         { showJenkins: false },
         { showJenkins: undefined },
-        { showJenkins: 'true' },
-        { jenkinsRepositories: [] }
+        { showJenkins: 'true' }
     ]) {
         const app = harness({ settings });
         assert.equal((await app.send()).data.length, 0);
         assert.equal((await app.send('GET_JENKINS_DETAIL')).data, null);
         assert.equal(app.calls.length, 0);
+    }
+});
+
+test('supports any repository and ignores previously saved repository restrictions', async () => {
+    for (const settings of [{}, { jenkinsRepositories: [] }, {
+        jenkinsRepositories: ['dedalus-cis4u/orme-prescription']
+    }]) {
+        const app = harness({ settings, prs: [pullRequest(), pullRequest(2, { labels: ['OTHER'] })] });
+        const payload = { owner: 'example', repo: 'other', numbers: [1, 2] };
+        const result = await app.send('GET_JENKINS_STATUSES', payload);
+        assert.equal(result.ok, true);
+        assert.equal(result.data[0].eligible, true);
+        assert.equal(result.data[1].eligible, false);
+        const query = JSON.parse(app.calls[0].options.body);
+        assert.deepEqual(query.variables, { owner: 'example', repo: 'other' });
+        assert.equal(app.jenkinsCalls().length, 1);
+        assert.equal((await app.send('GET_JENKINS_DETAIL', payload)).ok, true);
+        assert.equal(app.jenkinsCalls().length, 3);
+        assert.equal((await app.send('GET_JENKINS_DETAIL', { ...payload, number: 2 })).data, null);
+        assert.equal(app.jenkinsCalls().length, 3);
     }
 });
 
@@ -634,25 +653,18 @@ test('options migrate existing settings and save the Jenkins scope without losin
     vm.runInContext(readFileSync(path.join(ROOT, 'options.js'), 'utf8'), context);
     await vm.runInContext('restore()', context);
     assert.equal(fields.get('showJenkins').checked, true);
-    assert.equal(fields.get('jenkinsRepositories').value, 'dedalus-cis4u/orme-prescription, dedalus-cis4u/orme-prescription-api');
+    assert.equal(fields.has('jenkinsRepositories'), false);
     assert.equal(fields.get('team').value, 'alice=Alice');
-    fields.get('jenkinsRepositories').value = 'dedalus-cis4u/orme-prescription, example/other';
     fields.get('jenkinsLabels').value = 'WORKFLOWS, READY';
     fields.get('showJenkins').checked = true;
     await vm.runInContext('save()', context);
-    assert.deepEqual(storage.jenkinsRepositories, ['dedalus-cis4u/orme-prescription', 'example/other']);
     assert.deepEqual(storage.jenkinsLabels, ['WORKFLOWS', 'READY']);
     assert.deepEqual(storage.team, ['alice=Alice']);
     assert.equal(storage.showRandom, false);
     assert.equal(storage.token, 'test-token');
     assert.equal(storage.showJenkins, true);
 
-    fields.get('jenkinsRepositories').value = 'invalid repository';
     fields.get('team').value = 'bob=Bob';
-    await vm.runInContext('save()', context);
-    assert.match(fields.get('status').textContent, /Depot Jenkins invalide/);
-    assert.deepEqual(storage.team, ['alice=Alice']);
-
     fields.get('showJenkins').checked = false;
     await vm.runInContext('save()', context);
     assert.deepEqual(storage.team, ['bob=Bob']);
