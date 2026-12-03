@@ -1,5 +1,5 @@
 // Prefixe chaque titre de PR d'un logo Jira qui ouvre le ticket, sur la liste
-// `/<owner>/<repo>/pulls` comme sur la page `/<owner>/<repo>/pull/<n>`.
+// `/<owner>/<repo>/pulls`, `/pulls/search` et `/<owner>/<repo>/pull/<n>`.
 // La cle est lue dans le titre lui-meme, ex. `fix(ORBISBUG-46494): ... /fixed`.
 //
 // Module autonome (IIFE) : il partage le monde isole de content.js sur les pages de PR,
@@ -25,7 +25,8 @@
     }
 
     function isPullsListPage() {
-        return /^\/[^/]+\/[^/]+\/pulls(\/|$)/.test(window.location.pathname);
+        return /^\/[^/]+\/[^/]+\/pulls(\/|$)/.test(window.location.pathname) ||
+            /^\/pulls(\/|$)/.test(window.location.pathname);
     }
 
     function issueKey(text) {
@@ -67,7 +68,10 @@
     }
 
     function decoratePullsList() {
-        document.querySelectorAll('a[data-testid="listitem-title-link"]').forEach((anchor) => {
+        document.querySelectorAll('a[href*="/pull/"]').forEach((anchor) => {
+            if (!/^(?:https:\/\/github\.com)?\/[\w.-]+\/[\w.-]+\/pull\/\d+\/?(?:[?#].*)?$/.test(anchor.getAttribute('href') || '')) {
+                return;
+            }
             const row = anchor.closest('[data-listview-item-title-container]') || anchor.parentElement;
             decorate(anchor, row);
         });

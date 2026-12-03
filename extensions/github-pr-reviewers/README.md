@@ -82,6 +82,8 @@ Sur la liste `https://github.com/<owner>/<repo>/pulls` et sur la page d'une PR (
 est prefixe d'un **logo Jira** des qu'il contient une cle de ticket (`fix(ORBISBUG-46494): ...`).
 Un clic ouvre `https://dedalus.atlassian.net/browse/<CLE>` dans un nouvel onglet. Desactivable dans
 les options (section *Jira*), effet immediat sans recharger la page.
+Les listes globales `https://github.com/pulls` et `/pulls/search` sont egalement prises en charge,
+y compris lorsqu'elles contiennent des PR de plusieurs depots.
 
 Le code est isole dans `jira.js`, `jira-logo.js` et `jira.css` (entree `content_scripts` dediee).
 
@@ -112,7 +114,9 @@ Un PAT fine-grained doit aussi permettre la lecture des **Commit statuses**.
 
 Seul le contexte `continuous-integration/jenkins/pr-merge` est pris en compte.
 Les statuts des PR visibles sont recuperes en une requete GitHub groupee (100 PR maximum par
-lot). Jenkins est limite a trois requetes simultanees pour le chargement automatique.
+lot et par depot), y compris dans les listes globales `/pulls` et `/pulls/search`.
+Les PR de meme numero dans des depots differents sont traitees separement.
+Jenkins est limite a trois requetes simultanees pour le chargement automatique.
 
 - **Liste des PR** : seul un build rouge recoit un badge avec le stage casse et un lien Jenkins.
   Le badge rouge plein est place juste apres le logo Jira, avant le titre de la PR

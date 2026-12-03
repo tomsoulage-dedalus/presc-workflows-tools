@@ -60,6 +60,21 @@ test('Jira shortcut supports the current PR header, list navigation, legacy head
                 await wait();
                 checkLink('TEST-456');
 
+                route.pathname = '/pulls/search';
+                root.innerHTML = '<div><a class="Link--primary" href="/alpha/first/pull/1">fix(TEST-101): First change</a></div>' +
+                    '<div><a class="Link--primary" href="https://github.com/beta/second/pull/1">fix(TEST-202): Second change</a></div>' +
+                    '<div><a href="/alpha/first/pull/2">Update documentation</a></div>' +
+                    '<div><a href="https://example.com/alpha/first/pull/3">fix(TEST-303): External link</a></div>';
+                await wait();
+                const globalLinks = [...root.querySelectorAll('.gh-pr-jira')];
+                check(globalLinks.length === 2, 'Global search must decorate ticket titles across repositories, excluding external links');
+                check(globalLinks[0].href.endsWith('/TEST-101') && globalLinks[1].href.endsWith('/TEST-202'), 'Each title must retain its own ticket');
+                route.pathname = '/pulls';
+                globalLinks.forEach(link => link.remove());
+                window.dispatchEvent(new Event('popstate'));
+                await wait();
+                check(root.querySelectorAll('.gh-pr-jira').length === 2, 'Global pulls must also support Jira shortcuts');
+
                 route.pathname = '/example/repository/pull/43';
                 root.innerHTML = '<h1 class="gh-header-title"><bdi class="js-issue-title">fix(TEST-789): Update validation</bdi></h1>';
                 await wait();
@@ -92,7 +107,7 @@ test('Jira shortcut supports the current PR header, list navigation, legacy head
             '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
             '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND',
             `--user-data-dir=${path.join(temporary, 'profile')}`,
-            '--virtual-time-budget=6000', '--dump-dom', `file://${file}`
+            '--virtual-time-budget=8000', '--dump-dom', `file://${file}`
         ], { encoding: 'utf8', timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, /<body data-result="passed">/, result.stdout.slice(-5000));
