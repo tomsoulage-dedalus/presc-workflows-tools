@@ -92,19 +92,19 @@ Les animations sont desactivees si le systeme est en `prefers-reduced-motion`.
 ### Diagnostic Jenkins (V1)
 
 Dans les options, la section **Jenkins** permet d'activer le diagnostic et de choisir les
-depots et labels concernes. Le diagnostic est **active par defaut**. Le perimetre propose est
-`dedalus-cis4u/orme-prescription` et `dedalus-cis4u/orme-prescription-api`, label `WORKFLOWS`.
+labels requis. Le diagnostic est **active par defaut** sur **tous les depots**, avec le
+label `WORKFLOWS` par defaut. Les anciennes restrictions de depots enregistrees sont ignorees.
 Un choix deja enregistre est conserve,
 y compris une desactivation ; decocher l'option puis enregistrer pour desactiver le diagnostic.
 Si desactive, aucun appel de diagnostic GitHub/Jenkins n'est effectue et aucun element Jenkins
 n'est affiche. Les reviewers, l'assignation, le tirage et les liens Jira restent independants.
-Tous les labels configures doivent etre presents ; une liste de depots vide desactive les appels.
+Tous les labels configures doivent etre presents ; une liste de labels vide inclut toutes les PR ouvertes.
 Le PAT existant est reutilise pour GitHub, jamais pour Jenkins, qui est interroge en anonyme.
 Un PAT fine-grained doit aussi permettre la lecture des **Commit statuses**.
 
 | Situation | Appels Jenkins automatiques |
 | --- | --- |
-| PR fermee / mergee, hors depot ou hors labels | Aucun |
+| PR fermee / mergee ou hors labels | Aucun |
 | Build vert, en cours ou absent | Aucun |
 | PR ouverte du perimetre, build en echec hors Sonar | Un appel pour les stages, si le build n'est pas en cache |
 | Echec de `[BUILD] build all` | Description du step en echec et log pour reconnaitre Prettier, sauf si deja en cache |

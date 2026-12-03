@@ -35,12 +35,12 @@ test('renders badges and click-only diagnostics without DOM observer request loo
             </style></head><body>
             <ul>${Array.from({ length: 12 }, (_, index) => index + 1).map((number) => `<li><div data-listview-item-title-container>
                 ${number <= 2 ? '<a class="gh-pr-jira" href="https://dedalus.atlassian.net/browse/TEST-1">Jira</a>' : ''}
-                <a data-testid="listitem-title-link" href="/dedalus-cis4u/orme-prescription/pull/${number}">PR ${number}</a>
+                <a data-testid="listitem-title-link" href="/example/other/pull/${number}">PR ${number}</a>
             </div></li>`).join('')}</ul>
             <script>
             const route = {
-                pathname: '/dedalus-cis4u/orme-prescription/pulls',
-                href: 'https://github.com/dedalus-cis4u/orme-prescription/pulls'
+                pathname: '/example/other/pulls',
+                href: 'https://github.com/example/other/pulls'
             };
             const requests = [];
             const listeners = [];
@@ -98,7 +98,7 @@ test('renders badges and click-only diagnostics without DOM observer request loo
                     if (message.type === 'FIX_PRETTIER_WITH_COPILOT') {
                         if (fixError) return { ok: false, error: 'Comment permission denied' };
                         return { ok: true, data: {
-                            commentUrl: 'https://github.com/dedalus-cis4u/orme-prescription/pull/1#issuecomment-42',
+                            commentUrl: 'https://github.com/example/other/pull/1#issuecomment-42',
                             alreadyRequested: false
                         } };
                     }
@@ -139,6 +139,8 @@ test('renders badges and click-only diagnostics without DOM observer request loo
                     check(style.backgroundColor === (theme === 'dark' ? 'rgb(218, 54, 51)' : 'rgb(207, 34, 46)'), 'Failure badges must have a solid red background in both themes');
                 }
                 check(count('GET_JENKINS_STATUSES') === 1, 'List must be batched');
+                const payload = requests.find(request => request.type === 'GET_JENKINS_STATUSES').payload;
+                check(payload.owner === 'example' && payload.repo === 'other', 'Saved repository restrictions must not exclude other repositories');
                 check(requests.find(request => request.type === 'GET_JENKINS_STATUSES').payload.includeSonar === true, 'PR list must request conditional Sonar discovery');
                 check(count('GET_JENKINS_DETAIL') === 0, 'No automatic details');
                 const lateTitle = badges[2].closest('[data-listview-item-title-container]').querySelector('[data-testid="listitem-title-link"]');
@@ -157,7 +159,7 @@ test('renders badges and click-only diagnostics without DOM observer request loo
                 check(document.querySelectorAll('.gh-jenkins-badge').length === 11, 'Replaced list must be restored from page results');
                 check(count('GET_JENKINS_STATUSES') === 1, 'Replacing the list must not refetch');
                 status.stage = 'Unit tests';
-                route.pathname = '/dedalus-cis4u/orme-prescription/pull/1';
+                route.pathname = '/example/other/pull/1';
                 route.href = 'https://github.com' + route.pathname;
                 const sidebar = document.createElement('aside');
                 sidebar.id = 'partial-discussion-sidebar';

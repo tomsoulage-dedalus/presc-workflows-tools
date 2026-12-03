@@ -235,14 +235,9 @@
             ni affichage Jenkins. Les reviewers, l'assignation, le tirage au hasard et les liens Jira restent independants.
         </p>
         <div class="field">
-            <label for="jenkinsRepositories">Depots concernes</label>
-            <input id="jenkinsRepositories" type="text" placeholder="dedalus-cis4u/orme-prescription" />
-            <p class="hint">Format owner/repo, separes par des virgules. Vide : aucun depot.</p>
-        </div>
-        <div class="field">
             <label for="jenkinsLabels">Labels requis</label>
             <input id="jenkinsLabels" type="text" placeholder="WORKFLOWS" />
-            <p class="hint">Tous les labels doivent etre presents. Vide : toutes les PR ouvertes des depots configures.</p>
+            <p class="hint">Tous les depots sont concernes. Tous les labels doivent etre presents (WORKFLOWS par defaut). Vide : toutes les PR ouvertes.</p>
         </div>
         <p class="hint">
             Serveur : ci-jenkins.orbis.dedalus.com. Aucun appel Jenkins pour les PR fermees/mergees,
