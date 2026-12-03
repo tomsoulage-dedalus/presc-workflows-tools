@@ -47,6 +47,7 @@ test('renders badges and click-only diagnostics without DOM observer request loo
             let detailError = false;
             let fixError = false;
             let confirmFix = false;
+            let globalMode = false;
             const confirmations = [];
             window.confirm = (message) => { confirmations.push(message); return confirmFix; };
             const logText = Array.from({ length: 60 }, (_, index) =>
@@ -79,6 +80,17 @@ test('renders badges and click-only diagnostics without DOM observer request loo
                     requests.push(message);
                     if (message.type === 'GET_SETTINGS') return { ok: true, settings };
                     if (message.type === 'GET_JENKINS_STATUSES') {
+                        if (globalMode) {
+                            if (message.payload.repo === 'unavailable') {
+                                return { ok: false, error: 'Repository access denied' };
+                            }
+                            return { ok: true, data: message.payload.numbers.map(number => ({
+                                number,
+                                eligible: number === 1,
+                                stage: message.payload.repo === 'first' ? '[TEST] unit tests' : '[BUILD] build all',
+                                buildUrl: 'https://ci-jenkins.orbis.dedalus.com/job/' + message.payload.repo + '/42'
+                            })) };
+                        }
                         return { ok: true, data: message.payload.numbers.map(number =>
                             number === 1 ? status : listStatuses.get(number) || { number, eligible: false }) };
                     }
@@ -312,6 +324,42 @@ test('renders badges and click-only diagnostics without DOM observer request loo
                 await wait();
                 check(!document.querySelector('.gh-jenkins-panel'), 'Disabling feature must remove its panel');
                 check(count('GET_JENKINS_STATUSES') === 6, 'Settings change must not restart disabled requests');
+
+                globalMode = true;
+                route.pathname = '/pulls/search';
+                route.href = 'https://github.com/pulls/search?q=label%3AWORKFLOWS';
+                document.body.innerHTML = [
+                    ['alpha/first', 1], ['beta/second', 1], ['alpha/first', 2], ['gamma/unavailable', 1]
+                ].map(([repo, number]) => '<div class="js-issue-row"><div class="title">' +
+                    '<a class="Link--primary" href="/' + repo + '/pull/' + number + '">PR ' + repo + ' ' + number + '</a></div>' +
+                    '<a href="/' + repo + '/pull/' + number + '">' + repo + '#' + number + '</a></div>').join('') +
+                    '<a href="https://example.com/alpha/first/pull/9">External PR</a>';
+                settings = { ...settings, showJenkins: true };
+                const beforeGlobal = count('GET_JENKINS_STATUSES');
+                listeners.forEach(listener => listener({ showJenkins: { newValue: true } }, 'local'));
+                await wait();
+                await wait();
+                const globalRequests = requests.filter(request => request.type === 'GET_JENKINS_STATUSES').slice(beforeGlobal);
+                check(globalRequests.length === 3, 'Global search must batch requests by repository without querying external hosts');
+                check(globalRequests[0].payload.owner === 'alpha' && globalRequests[0].payload.repo === 'first' &&
+                    globalRequests[0].payload.numbers.join(',') === '1,2', 'Same-repository PRs must share a batch without duplicate metadata links');
+                check(globalRequests[1].payload.owner === 'beta' && globalRequests[1].payload.repo === 'second',
+                    'Each repository must use its own owner and name');
+                const globalRows = document.querySelectorAll('.js-issue-row');
+                check(globalRows[0].querySelector('.gh-jenkins-badge').textContent === 'tests unitaires', 'First repository must keep its own result');
+                check(globalRows[1].querySelector('.gh-jenkins-badge').textContent === 'build', 'Same PR number in another repository must not collide');
+                check(!globalRows[2].querySelector('.gh-jenkins-badge'), 'Passing PRs must not inherit another PR result');
+                check(globalRows[3].querySelector('.gh-jenkins-badge').title === 'Repository access denied', 'Repository errors must be isolated and visible');
+                document.body.append(document.createElement('div'));
+                await wait();
+                check(count('GET_JENKINS_STATUSES') === beforeGlobal + 3, 'Global search mutations must not refetch processed PRs');
+
+                route.pathname = '/pulls';
+                route.href = 'https://github.com/pulls';
+                window.dispatchEvent(new Event('popstate'));
+                await wait();
+                await wait();
+                check(document.querySelectorAll('.gh-jenkins-badge').length === 3, 'Global pulls must also render repository-scoped results');
                 document.body.dataset.result = 'passed';
             })().catch(error => {
                 document.body.dataset.result = 'failed';
@@ -324,7 +372,7 @@ test('renders badges and click-only diagnostics without DOM observer request loo
             '--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
             '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND',
             `--user-data-dir=${path.join(temporary, 'profile')}`,
-            '--virtual-time-budget=18000', '--dump-dom', `file://${file}`
+            '--virtual-time-budget=26000', '--dump-dom', `file://${file}`
         ], { encoding: 'utf8', timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, /<body[^>]*data-result="passed"/, result.stdout.slice(-5000));

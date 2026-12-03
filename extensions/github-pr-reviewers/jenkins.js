@@ -233,34 +233,44 @@
 
     function collect() {
         const rows = new Map();
-        const pr = /^\/[^/]+\/[^/]+\/pull\/(\d+)(?:\/|$)/.exec(location.pathname);
+        const pr = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:\/|$)/.exec(location.pathname);
         if (pr) {
             const sidebar = document.querySelector('#partial-discussion-sidebar');
             if (sidebar) {
-                rows.set(Number(pr[1]), { anchor: sidebar, panel: true });
+                rows.set(`${pr[1]}/${pr[2]}#${pr[3]}`, {
+                    owner: pr[1], repo: pr[2], number: Number(pr[3]), anchor: sidebar, panel: true
+                });
             }
-        } else if (/^\/[^/]+\/[^/]+\/pulls\/?$/.test(location.pathname)) {
-            document.querySelectorAll('a[data-testid="listitem-title-link"]').forEach((link) => {
-                const match = /\/pull\/(\d+)(?:\/|$)/.exec(link.getAttribute('href') || '');
+        } else if (/^\/[^/]+\/[^/]+\/pulls\/?$/.test(location.pathname) ||
+            /^\/pulls(?:\/|$)/.test(location.pathname)) {
+            document.querySelectorAll('a[href*="/pull/"]').forEach((link) => {
+                if (link.closest(OWN)) {
+                    return;
+                }
+                const match = /^(?:https:\/\/github\.com)?\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)\/?(?:[?#].*)?$/.exec(link.getAttribute('href') || '');
                 if (match) {
-                    rows.set(Number(match[1]), {
-                        anchor: link.closest('[data-listview-item-title-container]') || link.parentElement,
-                        title: link
-                    });
+                    const key = `${match[1]}/${match[2]}#${match[3]}`;
+                    if (!rows.has(key)) {
+                        rows.set(key, {
+                            owner: match[1], repo: match[2], number: Number(match[3]),
+                            anchor: link.closest('[data-listview-item-title-container]') || link.parentElement,
+                            title: link
+                        });
+                    }
                 }
             });
         }
         return rows;
     }
 
-    function render(rows, context) {
-        for (const [number, row] of rows) {
-            const status = results.get(number);
+    function render(rows) {
+        for (const [key, row] of rows) {
+            const status = results.get(key);
             if (!status?.eligible) {
                 continue;
             }
             if (row.panel) {
-                renderPanel(row.anchor, status, context);
+                renderPanel(row.anchor, status, { owner: row.owner, repo: row.repo });
                 continue;
             }
             let badge = row.anchor.querySelector('.gh-jenkins-badge');
@@ -299,32 +309,33 @@
             handled.clear();
             remove();
         }
-        const match = /^\/([^/]+)\/([^/]+)\//.exec(location.pathname);
-        if (settings?.showJenkins !== true || !match) {
+        if (settings?.showJenkins !== true) {
             return;
         }
-        const context = { owner: match[1], repo: match[2] };
         const rows = collect();
-        render(rows, context);
-        const numbers = [...rows.keys()].filter((number) => !handled.has(number)).slice(0, 100);
-        if (pending || !numbers.length) {
+        render(rows);
+        const remaining = [...rows].filter(([key]) => !handled.has(key));
+        if (pending || !remaining.length) {
             return;
         }
+        const { owner, repo } = remaining[0][1];
+        const batch = remaining.filter(([, row]) => row.owner === owner && row.repo === repo).slice(0, 100);
+        const numbers = batch.map(([, row]) => row.number);
         pending = true;
         const current = generation;
         const requestedPage = location.href;
-        numbers.forEach((number) => handled.add(number));
+        batch.forEach(([key]) => handled.add(key));
         try {
-            const { data } = await send('GET_JENKINS_STATUSES', { ...context, numbers, includeSonar: true });
+            const { data } = await send('GET_JENKINS_STATUSES', { owner, repo, numbers, includeSonar: true });
             if (current !== generation || requestedPage !== location.href) {
                 return;
             }
-            data.forEach((status) => results.set(status.number, status));
-            render(collect(), context);
+            data.forEach((status) => results.set(`${owner}/${repo}#${status.number}`, status));
+            render(collect());
         } catch (error) {
             if (current === generation && requestedPage === location.href) {
-                numbers.forEach((number) => results.set(number, { number, eligible: true, error: error.message }));
-                render(collect(), context);
+                batch.forEach(([key, row]) => results.set(key, { number: row.number, eligible: true, error: error.message }));
+                render(collect());
             }
         } finally {
             pending = false;
