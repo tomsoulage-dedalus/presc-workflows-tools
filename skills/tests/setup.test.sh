@@ -34,8 +34,7 @@ run_setup() {
 
 new_fixture fresh
 run_setup > "$CASE_DIR/first.log"
-for skill in task-analyze task-implement task-test code-review pr-create \
-  gsupport-analyze pr-fix-build story-architecture-diagram; do
+for skill in task-test code-review pr-create gsupport-analyze; do
   [ -f "$PERSONAL/$skill/SKILL.md" ] || fail "missing skill $skill"
 done
 [ -L "$PERSONAL/WORKFLOW.md" ] || fail "missing shared contract"
@@ -51,11 +50,13 @@ cmp "$CASE_DIR/second.log" <(printf '%s\n' \
 echo "PASS: fresh installation, shared contract and idempotence"
 
 new_fixture migration
-for retired in task-start test-check test-implement code-lint; do
+for retired in task-start test-check test-implement code-lint pr-fix-build \
+  story-architecture-diagram task-analyze task-implement; do
   ln -s "$TOOLS/skills/$retired/" "$PERSONAL/$retired"
 done
 run_setup > "$CASE_DIR/setup.log"
-for retired in task-start test-check test-implement code-lint; do
+for retired in task-start test-check test-implement code-lint pr-fix-build \
+  story-architecture-diagram task-analyze task-implement; do
   [ ! -L "$PERSONAL/$retired" ] || fail "retired link remains: $retired"
 done
 [ -f "$PERSONAL/task-test/SKILL.md" ] || fail "replacement skill missing"

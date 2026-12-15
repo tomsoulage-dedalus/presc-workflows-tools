@@ -1,7 +1,7 @@
 # Contrat commun du workflow de développement
 
-Ce fichier fait partie des instructions de `task-analyze`, `task-implement`,
-`task-test`, `code-review` et `pr-create`. Le lire depuis le dossier du skill
+Ce fichier fait partie des instructions de `task-test`, `code-review` et
+`pr-create`. Le lire depuis le dossier du skill
 (`../WORKFLOW.md`), pas depuis le répertoire courant.
 
 ## Contexte et autorisations
@@ -35,10 +35,12 @@ le préfixe ne suffit pas à distinguer story, sous-tâche et anomalie.
 Pour une sous-tâche, retrouver la story parente avant de nommer la branche ;
 garder la clé de la sous-tâche pour son analyse.
 
-Le rapport est `<repo_root>/.copilot/analyses/<TICKET>-ANALYZE.md`.
-Il doit distinguer faits établis, hypothèses, approche proposée et décisions
-validées. Une proposition enregistrée ne constitue pas une validation.
-Ne jamais inventer un accord, une date ou une preuve de validation.
+Une branche de travail suit `main/presc/feature/<STORY_PARENTE>` ou
+`main/presc/bugfix/<ORBISBUG>`, sauf convention propre au dépôt cible. Faire
+valider sa base distante avant création ; ne jamais la créer depuis un HEAD
+arbitraire ni écraser une branche existante.
+
+Un plan proposé ne constitue pas une validation : ne jamais inventer un accord.
 
 ## Jira
 

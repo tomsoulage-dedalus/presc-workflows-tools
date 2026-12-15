@@ -11,13 +11,12 @@ scripts utilitaires et extensions Chrome.
 
 ## Workflow de développement
 
-Cinq skills couvrent le parcours principal :
-`task-analyze` → validation humaine → `task-implement` → `task-test` →
-`code-review` → publication explicite avec `pr-create`.
+Trois skills couvrent la fin du parcours, après une implémentation validée :
+`task-test` → `code-review` → publication explicite avec `pr-create`.
 
-`task-start`, `test-check`, `test-implement` et `code-lint` sont retirés :
-la préparation de branche rejoint l'implémentation, les tests sont regroupés,
-et le formatage/lint est intégré aux étapes qui modifient les fichiers.
+`task-analyze`, `task-implement`, `task-start`, `test-check`, `test-implement`,
+`code-lint`, `pr-fix-build` et `story-architecture-diagram` sont retirés.
+La convention de branche est dans le contrat commun.
 Les skills spécialisés sont conservés.
 Voir le [catalogue et la migration](skills/README.md#migration-des-anciennes-commandes).
 

@@ -54,7 +54,8 @@ if ! grep -qxF "skills" "$EXCLUDE_FILE" 2>/dev/null; then
   printf '%s\n' "skills" >> "$EXCLUDE_FILE"
 fi
 
-for retired in task-start test-check test-implement code-lint; do
+for retired in task-start test-check test-implement code-lint pr-fix-build \
+  story-architecture-diagram task-analyze task-implement; do
   target="$COPILOT_SKILLS_DIR/$retired"
   if [ -L "$target" ]; then
     current="$(readlink "$target")"

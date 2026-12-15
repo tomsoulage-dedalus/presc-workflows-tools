@@ -5,7 +5,7 @@
 - GitHub Copilot CLI installé ; `git` et `gh` authentifié pour les étapes GitHub.
 - Les outils de build/test du dépôt cible : les skills lisent ses configurations,
   ils n'installent pas un runner de remplacement.
-- Pour les cinq skills du parcours principal utilisant Jira Cloud :
+- Pour les trois skills du parcours principal utilisant Jira Cloud :
   `JIRA_DOMAIN` (par exemple `dedalus.atlassian.net`), `JIRA_EMAIL` et
   `JIRA_API_TOKEN`. Charger ces variables dans l'environnement sans committer
   leur valeur. Pour Jira Server, utiliser le domaine et le PAT de cette instance.
@@ -58,7 +58,7 @@ Après mise à jour du dépôt, relancer `bash skills/setup.sh`.
 
 | Ancienne commande | Nouvelle utilisation |
 |---|---|
-| `/task-start` | `/task-analyze <TICKET>`, validation, puis `/task-implement` |
+| `/task-start`, `/task-analyze`, `/task-implement` | Demande directe à l'agent ; convention de branche dans `WORKFLOW.md` |
 | `/test-check`, `/test-implement` | `/task-test` |
 | `/code-lint` | Lint/format intégrés à l'implémentation et aux tests, ou commandes du projet |
 
@@ -74,8 +74,8 @@ Depuis la racine de `presc-workflows-tools` :
 
 ```bash
 ls -l ~/.copilot/skills/
-# Parcours : task-analyze, task-implement, task-test, code-review, pr-create
-# Spécialisés : gsupport-analyze, pr-fix-build, story-architecture-diagram
+# Parcours : task-test, code-review, pr-create
+# Spécialisé : gsupport-analyze
 # Contrat partagé : WORKFLOW.md
 bash skills/tests/setup.test.sh
 ```

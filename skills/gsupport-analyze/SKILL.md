@@ -12,7 +12,7 @@ Un ticket GSUPPORT n'est **pas** un ticket de développement : c'est une remont�
 L'objectif de ce skill n'est pas de produire un plan d'implémentation, mais de **qualifier** la
 demande avant qu'elle ne devienne (ou non) un `ORBISBUG` ou un `HORME`.
 
-> Pour les tickets de développement (`HORME-`, `ORBISBUG-`), utiliser `/task-analyze`.
+> Les tickets de développement (`HORME-`, `ORBISBUG-`) sont hors périmètre de ce skill.
 
 ## Installation
 
@@ -334,7 +334,7 @@ GSUPPORT-<chiffres> (autre préfixe, numéro manquant, saisie libre) :
   → demander via `ask_user` : « Quel ticket GSUPPORT veux-tu analyser ? (ex. GSUPPORT-47944) »
   → accepter une clé nue ou une URL Jira, puis revalider
   → si la nouvelle saisie est un ticket HORME-/ORBISBUG-, indiquer que ce skill traite
-    uniquement les GSUPPORT et rediriger vers /task-analyze, puis arrêter
+    uniquement les GSUPPORT, puis arrêter
 
 Sinon : passer directement à l'étape 1.
 ```
@@ -1414,7 +1414,7 @@ Digests de collecte (non versionnés, effacés au redémarrage) :
 
 | Situation | Message |
 |---|---|
-| Préfixe différent de `GSUPPORT-` | `Préfixe inattendu. Utiliser /task-analyze pour HORME-/ORBISBUG-.` |
+| Préfixe différent de `GSUPPORT-` | `Préfixe inattendu : ce skill traite uniquement les GSUPPORT.` |
 | Ticket introuvable | `Ticket <KEY> introuvable sur ${JIRA_DOMAIN}` |
 | Token absent | `Configurer JIRA_API_TOKEN dans ~/.bashrc` |
 | Pièce jointe illisible | `Contenu non exploitable` (et le signaler dans le rapport) |
