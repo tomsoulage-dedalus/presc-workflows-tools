@@ -35,7 +35,6 @@ create_link() {
 }
 
 check_link "$SCRIPT_DIR" "$TARGET_REPO/skills"
-check_link "$SCRIPT_DIR/WORKFLOW.md" "$COPILOT_SKILLS_DIR/WORKFLOW.md"
 for skill_dir in "$SCRIPT_DIR"/*/; do
   [ -f "$skill_dir/SKILL.md" ] || continue
   check_link "$skill_dir" "$COPILOT_SKILLS_DIR/$(basename "$skill_dir")"
@@ -43,7 +42,6 @@ done
 
 mkdir -p "$COPILOT_SKILLS_DIR"
 create_link "$SCRIPT_DIR" "$TARGET_REPO/skills"
-create_link "$SCRIPT_DIR/WORKFLOW.md" "$COPILOT_SKILLS_DIR/WORKFLOW.md"
 for skill_dir in "$SCRIPT_DIR"/*/; do
   [ -f "$skill_dir/SKILL.md" ] || continue
   create_link "$skill_dir" "$COPILOT_SKILLS_DIR/$(basename "$skill_dir")"
@@ -55,7 +53,8 @@ if ! grep -qxF "skills" "$EXCLUDE_FILE" 2>/dev/null; then
 fi
 
 for retired in task-start test-check test-implement code-lint pr-fix-build \
-  story-architecture-diagram task-analyze task-implement; do
+  story-architecture-diagram task-analyze task-implement task-test code-review \
+  pr-create WORKFLOW.md; do
   target="$COPILOT_SKILLS_DIR/$retired"
   if [ -L "$target" ]; then
     current="$(readlink "$target")"

@@ -34,11 +34,9 @@ run_setup() {
 
 new_fixture fresh
 run_setup > "$CASE_DIR/first.log"
-for skill in task-test code-review pr-create gsupport-analyze; do
+for skill in gsupport-analyze; do
   [ -f "$PERSONAL/$skill/SKILL.md" ] || fail "missing skill $skill"
 done
-[ -L "$PERSONAL/WORKFLOW.md" ] || fail "missing shared contract"
-[ -f "$PERSONAL/task-test/../WORKFLOW.md" ] || fail "unresolved relative contract"
 [ ! -e "$PERSONAL/tests" ] || fail "test directory installed as a skill"
 [ -L "$TARGET_REPO/skills" ] || fail "missing navigation link"
 run_setup > "$CASE_DIR/second.log"
@@ -47,19 +45,21 @@ cmp "$CASE_DIR/second.log" <(printf '%s\n' \
   || fail "setup is not idempotent"
 [ "$(grep -cxF skills "$TARGET_REPO/.git/info/exclude")" = 1 ] \
   || fail "duplicate exclusion"
-echo "PASS: fresh installation, shared contract and idempotence"
+echo "PASS: fresh installation and idempotence"
 
 new_fixture migration
 for retired in task-start test-check test-implement code-lint pr-fix-build \
-  story-architecture-diagram task-analyze task-implement; do
+  story-architecture-diagram task-analyze task-implement task-test code-review \
+  pr-create WORKFLOW.md; do
   ln -s "$TOOLS/skills/$retired/" "$PERSONAL/$retired"
 done
 run_setup > "$CASE_DIR/setup.log"
 for retired in task-start test-check test-implement code-lint pr-fix-build \
-  story-architecture-diagram task-analyze task-implement; do
+  story-architecture-diagram task-analyze task-implement task-test code-review \
+  pr-create WORKFLOW.md; do
   [ ! -L "$PERSONAL/$retired" ] || fail "retired link remains: $retired"
 done
-[ -f "$PERSONAL/task-test/SKILL.md" ] || fail "replacement skill missing"
+[ -f "$PERSONAL/gsupport-analyze/SKILL.md" ] || fail "replacement skill missing"
 echo "PASS: migration removes only owned retired links"
 
 new_fixture preserve-retired
@@ -78,22 +78,22 @@ grep -qF "$PERSONAL/test-check" "$CASE_DIR/warnings.log" \
 echo "PASS: custom retired copies and foreign links preserved and reported"
 
 new_fixture active-conflict
-mkdir -p "$PERSONAL/task-test"
-printf '%s\n' "personal content" > "$PERSONAL/task-test/custom.txt"
+mkdir -p "$PERSONAL/gsupport-analyze"
+printf '%s\n' "personal content" > "$PERSONAL/gsupport-analyze/custom.txt"
 if run_setup > "$CASE_DIR/setup.log" 2>&1; then
   fail "active manual copy accepted"
 fi
-grep -qF "personal content" "$PERSONAL/task-test/custom.txt" \
+grep -qF "personal content" "$PERSONAL/gsupport-analyze/custom.txt" \
   || fail "active manual copy changed"
 [ ! -e "$TARGET_REPO/skills" ] || fail "partial installation before conflict"
 echo "PASS: active manual copy blocks installation without deletion"
 
 new_fixture foreign-active-link
-ln -s "$CASE_DIR/foreign-checkout/task-test" "$PERSONAL/task-test"
+ln -s "$CASE_DIR/foreign-checkout/gsupport-analyze" "$PERSONAL/gsupport-analyze"
 if run_setup > "$CASE_DIR/setup.log" 2>&1; then
   fail "foreign active link accepted"
 fi
-[ "$(readlink "$PERSONAL/task-test")" = "$CASE_DIR/foreign-checkout/task-test" ] \
+[ "$(readlink "$PERSONAL/gsupport-analyze")" = "$CASE_DIR/foreign-checkout/gsupport-analyze" ] \
   || fail "foreign active link changed"
 echo "PASS: foreign active link blocks installation without replacement"
 
@@ -113,15 +113,14 @@ new_fixture local-copy
   bash "$TOOLS/install-skills.sh"
 ) > "$CASE_DIR/install.log"
 LOCAL_SKILLS="$TARGET_REPO/.github/skills"
-[ -f "$LOCAL_SKILLS/task-test/SKILL.md" ] || fail "local replacement skill missing"
-[ -f "$LOCAL_SKILLS/WORKFLOW.md" ] || fail "local contract missing"
+[ -f "$LOCAL_SKILLS/gsupport-analyze/SKILL.md" ] || fail "local replacement skill missing"
 [ ! -e "$LOCAL_SKILLS/tests" ] || fail "tests copied as local skills"
 [ ! -e "$LOCAL_SKILLS/task-start" ] || fail "retired skill copied"
 [ ! -e "$TARGET_REPO/.copilot/skills" ] || fail "unsupported discovery path created"
-printf '\n%s\n' "personal customization" >> "$LOCAL_SKILLS/task-test/SKILL.md"
+printf '\n%s\n' "personal customization" >> "$LOCAL_SKILLS/gsupport-analyze/SKILL.md"
 if (cd "$TARGET_REPO" && bash "$TOOLS/install-skills.sh") > "$CASE_DIR/reinstall.log" 2>&1; then
   fail "local reinstall overwrote existing paths"
 fi
-grep -qF "personal customization" "$LOCAL_SKILLS/task-test/SKILL.md" \
+grep -qF "personal customization" "$LOCAL_SKILLS/gsupport-analyze/SKILL.md" \
   || fail "local customization lost"
 echo "PASS: supported local discovery path and safe reinstall refusal"

@@ -5,20 +5,17 @@ scripts utilitaires et extensions Chrome.
 
 | Documentation | Description |
 |---|---|
-| [Skills](skills/README.md) | Skills GitHub Copilot CLI et workflow de développement |
+| [Skills](skills/README.md) | Skills GitHub Copilot CLI |
 | [Scripts](scripts/README.md) | Scripts utilitaires et documentation d'utilisation |
 | [Extensions](extensions/README.md) | Extensions Chrome : reviewers GitHub, liens Jira, root causes et debug EDP |
 
-## Workflow de développement
+## Skills
 
-Trois skills couvrent la fin du parcours, après une implémentation validée :
-`task-test` → `code-review` → publication explicite avec `pr-create`.
-
-`task-analyze`, `task-implement`, `task-start`, `test-check`, `test-implement`,
-`code-lint`, `pr-fix-build` et `story-architecture-diagram` sont retirés.
-La convention de branche est dans le contrat commun.
-Les skills spécialisés sont conservés.
-Voir le [catalogue et la migration](skills/README.md#migration-des-anciennes-commandes).
+Les skills de workflow (`task-analyze`, `task-implement`, `task-test`,
+`code-review`, `pr-create`, …) sont retirés : analyse, implémentation, tests,
+review et PR se font par demande directe à l'agent, qui lit les instructions
+d'`orme-prescription`. Seul `gsupport-analyze` est conservé.
+Voir le [catalogue](skills/README.md).
 
 ## Extensions disponibles
 

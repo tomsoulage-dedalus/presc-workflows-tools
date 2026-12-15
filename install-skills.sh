@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="$(pwd)/.github/skills"
-sources=("$SCRIPT_DIR/skills/WORKFLOW.md")
+sources=()
 
 for skill_dir in "$SCRIPT_DIR/skills/"*/; do
   [ -f "$skill_dir/SKILL.md" ] || continue
