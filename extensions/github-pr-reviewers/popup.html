@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <title>GitHub PR Reviewers</title>
+    <link rel="stylesheet" href="reviewer-picker.css" />
     <style>
         body {
             margin: 0;
@@ -18,7 +19,8 @@
             margin: 0 0 10px;
         }
 
-        #random {
+        #random,
+        #randomSubset {
             display: flex;
             align-items: center;
             justify-content: center;
@@ -35,13 +37,21 @@
             cursor: pointer;
         }
 
-        #random[hidden] {
+        #random[hidden],
+        #randomSubset[hidden] {
             display: none;
         }
 
-        #random:disabled {
+        #random:disabled,
+        #randomSubset:disabled {
             opacity: 0.6;
             cursor: default;
+        }
+
+        #randomSubset {
+            font-weight: 400;
+            color: #1f2328;
+            background: #f6f8fa;
         }
 
         #list {
@@ -120,9 +130,11 @@
 <body>
     <h1>GitHub PR Reviewers</h1>
     <button id="random" type="button" hidden>🎲 Au hasard</button>
+    <button id="randomSubset" type="button" hidden>Choisir les participants...</button>
     <div id="list"></div>
     <p id="message"></p>
     <footer><a id="options" href="#">Options</a></footer>
+    <script src="reviewer-picker.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

@@ -55,6 +55,11 @@ Il controle les scopes quand GitHub les expose et distingue les droits du compte
 des permissions accordees au token. Les erreurs 401, 403, 404, SSO et de limite de requetes sont
 affichees explicitement : un token valide peut ne pas avoir acces a un depot prive.
 
+Si le panneau **Equipe** affiche une erreur **HTTP 404** (`Not Found`), l'API ne trouve pas la
+ressource **ou la masque au token utilise**. L'acces dans le navigateur ne prouve pas celui du PAT.
+Dans les options, utiliser **Tester les autorisations** avec le depot de la PR ; verifier sa
+selection dans le token fine-grained, les permissions, l'approbation de l'organisation et le SSO.
+
 Pour un token fine-grained, GitHub n'expose pas la liste de ses permissions dans ces reponses.
 Un acces en lecture ne prouve pas le droit d'ecriture : le diagnostic reste donc **partiel** et
 indique les permissions Write a confirmer dans les reglages du token. Il n'effectue aucune
@@ -67,8 +72,13 @@ n'apparait pas sur `/files`, `/commits`, `/checks`...) :
 
 - un panneau **Equipe** est injecte dans la barre laterale (section *Reviewers*), avec repli en panneau
   flottant en bas a droite si la sidebar n'est pas trouvee ;
+- il apparait aussi en arrivant depuis une liste via la navigation GitHub, sans recharger la page ;
 - le bouton `🎲 Au hasard` fait defiler les logins candidats pendant ~1s (le de tourne), puis affiche
   le gagnant en vert ;
+- le bouton secondaire **Choisir les participants...**, juste en dessous, ouvre une fenetre pour cocher les personnes
+  a inclure dans un tirage ponctuel (par exemple deux membres). Le tirage choisit une seule personne
+  parmi cette selection, sans modifier l'equipe configuree. Les exclusions habituelles restent
+  appliquees et sont reverifiees au moment du tirage ;
 - chaque membre est un bouton avec son **avatar** et son **nom**, et porte un badge d'etat :
   `reviewer`, `assigne`, `reviewer + assigne`, `a relu`, `auteur`, `indisponible` ;
 - les membres deja sur la PR et l'auteur sont **desactives** ;

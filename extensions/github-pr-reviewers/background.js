@@ -70,7 +70,24 @@ async function githubRequest(token, path, options = {}) {
 
     if (!response.ok) {
         const message = body && body.message ? body.message : `HTTP ${response.status}`;
-        throw new Error(message);
+        const resource = path.split('?')[0];
+        if (response.status === 401) {
+            throw new Error('Token GitHub invalide ou expire (HTTP 401). Verifie les options de l\'extension.');
+        }
+        if (response.headers?.get('X-GitHub-SSO')?.startsWith('required')) {
+            throw new Error('Autorise le token GitHub pour le SSO de l\'organisation (HTTP 403).');
+        }
+        if (response.status === 429 || response.headers?.get('X-RateLimit-Remaining') === '0') {
+            throw new Error(`Limite de requetes GitHub atteinte (HTTP ${response.status}). Reessaie plus tard.`);
+        }
+        if (response.status === 404) {
+            throw new Error(
+                `Ressource GitHub introuvable ou inaccessible (HTTP 404) : ${resource}. ` +
+                'Verifie la PR, l\'acces du token au depot (selection, permissions, approbation de ' +
+                'l\'organisation, SSO). Dans les options, utilise "Tester les autorisations" pour ce depot.'
+            );
+        }
+        throw new Error(`${message} (HTTP ${response.status}) : ${resource}`);
     }
 
     return body;
@@ -85,17 +102,11 @@ function requireToken(settings) {
 async function fetchPullRequestState(settings, { owner, repo, number }) {
     const pullRequest = await githubRequest(settings.token, `/repos/${owner}/${repo}/pulls/${number}`);
 
-    let reviewed = [];
-
-    try {
-        const reviews = await githubRequest(
-            settings.token,
-            `/repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`
-        );
-        reviewed = [...new Set((reviews || []).map((review) => (review.user ? review.user.login : null)).filter(Boolean))];
-    } catch (error) {
-        reviewed = [];
-    }
+    const reviews = await githubRequest(
+        settings.token,
+        `/repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`
+    );
+    const reviewed = [...new Set((reviews || []).map((review) => (review.user ? review.user.login : null)).filter(Boolean))];
 
     return {
         author: pullRequest.user ? pullRequest.user.login : null,
@@ -239,7 +250,7 @@ async function addMember({ owner, repo, number, login }) {
     return { login, ...result, ...board };
 }
 
-async function assignRandom({ owner, repo, number }) {
+async function assignRandom({ owner, repo, number, logins }) {
     const settings = await getSettings();
     requireToken(settings);
     requireAction(settings);
@@ -248,12 +259,21 @@ async function assignRandom({ owner, repo, number }) {
         throw new Error("Aucun membre configure. Ouvre les options de l'extension.");
     }
 
+    if (logins !== undefined && (!Array.isArray(logins) || logins.length === 0 ||
+        logins.some((login) => typeof login !== 'string' || !login.trim()))) {
+        throw new Error('Selection invalide : choisis au moins une personne pour le tirage.');
+    }
+
     const pullRequest = { owner, repo, number };
     const state = await fetchPullRequestState(settings, pullRequest);
-    const candidates = randomCandidates(buildMembers(settings, state));
+    const selected = logins === undefined ? null : new Set(logins.map((login) => login.toLowerCase()));
+    const candidates = randomCandidates(buildMembers(settings, state))
+        .filter((member) => selected === null || selected.has(member.login.toLowerCase()));
 
     if (candidates.length === 0) {
-        throw new Error('Aucun candidat disponible (auteur, indisponibles et personnes deja sur la PR exclus).');
+        throw new Error(selected === null
+            ? 'Aucun candidat disponible (auteur, indisponibles et personnes deja sur la PR exclus).'
+            : 'Aucune des personnes selectionnees n\'est encore disponible. Actualise la PR et choisis a nouveau.');
     }
 
     const chosen = candidates[Math.floor(Math.random() * candidates.length)].login;

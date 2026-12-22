@@ -14,6 +14,9 @@ const STATUS_TITLES = {
 
 let currentBoard = null;
 let busy = false;
+let currentPageKey = null;
+let pageGeneration = 0;
+let boardRequestId = 0;
 
 // Volontairement limite a l'onglet "Conversation" (celui qui porte la sidebar
 // Reviewers / Assignees) : pas de panneau sur /files, /commits, /checks...
@@ -25,6 +28,14 @@ function parsePullRequestUrl() {
     }
 
     return { owner: match[1], repo: match[2], number: match[3] };
+}
+
+function pullRequestKey(pullRequest) {
+    return pullRequest ? `${pullRequest.owner}/${pullRequest.repo}/${pullRequest.number}` : null;
+}
+
+function isCurrentPage(pullRequest, generation) {
+    return generation === pageGeneration && pullRequestKey(pullRequest) === pullRequestKey(parsePullRequestUrl());
 }
 
 function sendMessage(message) {
@@ -99,11 +110,13 @@ function createPanel() {
         '<span class="gh-pr-random__dice">&#127922;</span>' +
         '<span class="gh-pr-random__label">Au hasard</span>' +
         '</button>' +
+        '<button type="button" class="gh-pr-random gh-pr-random--subset" hidden>Choisir les participants...</button>' +
         '<div class="gh-pr-panel__list"></div>' +
         '<p class="gh-pr-panel__message"></p>';
 
     panel.querySelector('.gh-pr-panel__refresh').addEventListener('click', () => loadBoard(true));
-    panel.querySelector('.gh-pr-random').addEventListener('click', onRandomClick);
+    panel.querySelector('.gh-pr-random').addEventListener('click', () => onRandomClick());
+    panel.querySelector('.gh-pr-random--subset').addEventListener('click', openRandomPicker);
 
     return panel;
 }
@@ -192,6 +205,7 @@ function actionLabel(board) {
 }
 
 function renderBoard(board) {
+    ReviewerPicker.close();
     const panel = document.getElementById(PANEL_ID);
 
     if (!panel) {
@@ -200,6 +214,7 @@ function renderBoard(board) {
 
     const list = panel.querySelector('.gh-pr-panel__list');
     const randomButton = panel.querySelector('.gh-pr-random');
+    const subsetButton = panel.querySelector('.gh-pr-random--subset');
     list.textContent = '';
 
     if (!board) {
@@ -208,6 +223,8 @@ function renderBoard(board) {
 
     randomButton.hidden = !board.settings.showRandom;
     randomButton.disabled = board.candidates.length === 0;
+    subsetButton.hidden = !board.settings.showRandom;
+    subsetButton.disabled = busy || board.candidates.length === 0;
     randomButton.querySelector('.gh-pr-random__label').textContent = 'Au hasard';
     randomButton.classList.remove('gh-pr-random--winner');
 
@@ -247,7 +264,7 @@ async function loadBoard(force = false) {
     const pullRequest = parsePullRequestUrl();
     const panel = document.getElementById(PANEL_ID);
 
-    if (!pullRequest || !panel) {
+    if (!pullRequest || !panel || busy) {
         return;
     }
 
@@ -258,10 +275,19 @@ async function loadBoard(force = false) {
 
     setPanelMessage(panel, 'Chargement...', false);
 
+    const generation = pageGeneration;
+    const requestId = ++boardRequestId;
     const response = await sendMessage({ type: 'GET_BOARD', payload: pullRequest });
+
+    if (!isCurrentPage(pullRequest, generation) || requestId !== boardRequestId ||
+        panel !== document.getElementById(PANEL_ID)) {
+        return;
+    }
 
     if (!response.ok) {
         currentBoard = null;
+        ReviewerPicker.close();
+        panel.querySelectorAll('.gh-pr-random').forEach((button) => { button.disabled = true; });
         panel.querySelector('.gh-pr-panel__list').textContent = '';
         setPanelMessage(panel, response.error, true);
         return;
@@ -296,9 +322,15 @@ async function onMemberClick(login) {
     }
 
     busy = true;
+    const generation = pageGeneration;
+    ++boardRequestId;
     setPanelBusy(true, login);
 
     const response = await sendMessage({ type: 'ADD_MEMBER', payload: { ...pullRequest, login } });
+
+    if (!isCurrentPage(pullRequest, generation)) {
+        return;
+    }
 
     busy = false;
     setPanelBusy(false, login);
@@ -341,7 +373,24 @@ function startRollAnimation(button, candidates) {
     };
 }
 
-async function onRandomClick() {
+function openRandomPicker() {
+    const pullRequest = parsePullRequestUrl();
+    if (!pullRequest || !currentBoard || busy) {
+        return;
+    }
+    const generation = pageGeneration;
+    ReviewerPicker.open({
+        members: currentBoard.members,
+        candidates: currentBoard.candidates,
+        onConfirm: (logins) => {
+            if (isCurrentPage(pullRequest, generation)) {
+                onRandomClick(logins);
+            }
+        }
+    });
+}
+
+async function onRandomClick(logins) {
     const pullRequest = parsePullRequestUrl();
     const panel = document.getElementById(PANEL_ID);
 
@@ -352,19 +401,33 @@ async function onRandomClick() {
     const button = panel.querySelector('.gh-pr-random');
 
     busy = true;
+    const generation = pageGeneration;
+    ++boardRequestId;
     button.disabled = true;
+    panel.querySelector('.gh-pr-random--subset').disabled = true;
 
-    const stopAnimation = startRollAnimation(button, currentBoard ? currentBoard.candidates : []);
+    const candidates = currentBoard ? currentBoard.candidates : [];
+    const stopAnimation = startRollAnimation(button, logins ? candidates.filter((login) => logins.includes(login)) : candidates);
     const startedAt = Date.now();
 
-    const response = await sendMessage({ type: 'ASSIGN_RANDOM', payload: pullRequest });
+    const payload = logins ? { ...pullRequest, logins } : pullRequest;
+    const response = await sendMessage({ type: 'ASSIGN_RANDOM', payload });
     const remaining = MIN_ROLL_DURATION_MS - (Date.now() - startedAt);
 
     if (remaining > 0) {
         await delay(remaining);
     }
 
+    if (!isCurrentPage(pullRequest, generation)) {
+        stopAnimation(null);
+        return;
+    }
+
     busy = false;
+    const currentPanel = document.getElementById(PANEL_ID);
+    if (currentPanel) {
+        currentPanel.querySelector('.gh-pr-random--subset').disabled = !currentBoard || currentBoard.candidates.length === 0;
+    }
 
     if (!response.ok) {
         stopAnimation(null);
@@ -385,7 +448,9 @@ async function onRandomClick() {
 
     // Laisse le resultat du tirage affiche avant de reconstruire la liste.
     await delay(1600);
-    renderBoard(currentBoard);
+    if (isCurrentPage(pullRequest, generation)) {
+        renderBoard(currentBoard);
+    }
 }
 
 function findSidebarAnchor() {
@@ -409,7 +474,18 @@ function findSidebarAnchor() {
 }
 
 function mountPanel() {
-    if (!parsePullRequestUrl()) {
+    const pageKey = pullRequestKey(parsePullRequestUrl());
+
+    if (pageKey !== currentPageKey) {
+        currentPageKey = pageKey;
+        currentBoard = null;
+        busy = false;
+        ++pageGeneration;
+        ++boardRequestId;
+        removePanel();
+    }
+
+    if (!pageKey) {
         removePanel();
         return;
     }
@@ -441,6 +517,7 @@ function mountPanel() {
 }
 
 function removePanel() {
+    ReviewerPicker.close();
     const stale = document.getElementById(PANEL_ID);
 
     if (stale) {
@@ -464,8 +541,6 @@ function observePageChanges() {
     };
 
     const onUrlChange = () => {
-        currentBoard = null;
-        removePanel();
         scheduleMount();
     };
 
