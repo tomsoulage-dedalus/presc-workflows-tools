@@ -27,9 +27,9 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://github.com/*/*/pull/*"],
-      "js": ["content.js"],
-      "css": ["content.css"],
+      "matches": ["https://github.com/*"],
+      "js": ["reviewer-picker.js", "content.js"],
+      "css": ["reviewer-picker.css", "content.css"],
       "run_at": "document_idle"
     },
     {

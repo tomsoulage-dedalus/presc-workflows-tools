@@ -1,6 +1,7 @@
 const listNode = document.getElementById('list');
 const messageNode = document.getElementById('message');
 const randomButton = document.getElementById('random');
+const subsetButton = document.getElementById('randomSubset');
 
 const DISABLED_STATUSES = new Set(['active', 'reviewed', 'author']);
 
@@ -13,6 +14,7 @@ const BADGES = {
 
 let pullRequest = null;
 let busy = false;
+let currentBoard = null;
 
 function parsePullRequestUrl(url) {
     try {
@@ -58,9 +60,13 @@ async function getActiveTab() {
 }
 
 function renderBoard(board) {
+    ReviewerPicker.close();
+    currentBoard = board;
     listNode.textContent = '';
     randomButton.hidden = !board.settings.showRandom;
     randomButton.disabled = board.candidates.length === 0;
+    subsetButton.hidden = !board.settings.showRandom;
+    subsetButton.disabled = board.candidates.length === 0;
 
     if (!board.members || board.members.length === 0) {
         setMessage('Aucun membre configure. Ouvre les options.', true);
@@ -149,10 +155,14 @@ async function run(message, label) {
     }
 
     busy = true;
+    randomButton.disabled = true;
+    subsetButton.disabled = true;
     setMessage(label, false);
 
     const response = await sendMessage(message);
     busy = false;
+    randomButton.disabled = !currentBoard || currentBoard.candidates.length === 0;
+    subsetButton.disabled = randomButton.disabled;
 
     if (!response.ok) {
         setMessage(`Echec : ${response.error}`, true);
@@ -169,6 +179,19 @@ function add(login) {
 
 randomButton.addEventListener('click', () => {
     run({ type: 'ASSIGN_RANDOM', payload: pullRequest }, 'Tirage en cours...');
+});
+
+subsetButton.addEventListener('click', () => {
+    if (!currentBoard || busy) {
+        return;
+    }
+    ReviewerPicker.open({
+        members: currentBoard.members,
+        candidates: currentBoard.candidates,
+        onConfirm: (logins) => run({
+            type: 'ASSIGN_RANDOM', payload: { ...pullRequest, logins }
+        }, 'Tirage en cours...')
+    });
 });
 
 document.getElementById('options').addEventListener('click', (event) => {

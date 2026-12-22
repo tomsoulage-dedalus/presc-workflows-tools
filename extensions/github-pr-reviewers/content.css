@@ -97,6 +97,12 @@
     display: none;
 }
 
+.gh-pr-random--subset {
+    margin-top: 6px;
+    font-weight: 400;
+    background: none;
+}
+
 .gh-pr-random:hover:not(:disabled) {
     background-color: var(--bgColor-neutral-muted, #eff2f5);
 }

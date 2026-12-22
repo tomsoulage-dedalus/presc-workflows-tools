@@ -623,6 +623,7 @@ test('Jenkins cache writes and settings do not trigger reviewer API refreshes', 
         MutationObserver: class { observe() {} },
         refreshed() { refreshes++; }
     });
+    vm.runInContext(readFileSync(path.join(ROOT, 'reviewer-picker.js'), 'utf8'), context);
     vm.runInContext(readFileSync(path.join(ROOT, 'content.js'), 'utf8'), context);
     vm.runInContext('loadBoard = refreshed;', context);
     listener({ jenkinsBuildCache: { newValue: {} } }, 'local');
