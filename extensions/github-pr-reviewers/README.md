@@ -73,6 +73,12 @@ n'apparait pas sur `/files`, `/commits`, `/checks`...) :
 - un panneau **Equipe** est injecte dans la barre laterale (section *Reviewers*), avec repli en panneau
   flottant en bas a droite si la sidebar n'est pas trouvee ;
 - il apparait aussi en arrivant depuis une liste via la navigation GitHub, sans recharger la page ;
+- le bouton **Approuver la PR** publie directement une revue **Approve** en un clic, sans commentaire
+  ni fusion, avec le compte associe au token configure (qui peut differer du compte du navigateur).
+  Le token doit disposer de `Pull requests: Read and write`. Le bouton est desactive pendant
+  l'envoi et apres le succes ; un toast confirme la publication ou affiche l'erreur GitHub.
+  Une PR fermee / mergee ou sa propre PR ne peut pas etre approuvee. Si une revue en attente
+  empeche GitHub de creer la revue, terminer cette revue dans l'interface GitHub ;
 - le bouton `🎲 Au hasard` fait defiler les logins candidats pendant ~1s (le de tourne), puis affiche
   le gagnant en vert ;
 - le bouton secondaire **Choisir les participants...**, juste en dessous, ouvre une fenetre pour cocher les personnes

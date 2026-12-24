@@ -178,6 +178,45 @@ async function buildBoard(pullRequest) {
     return toBoard(settings, state, buildMembers(settings, state));
 }
 
+const approvalRequests = new Map();
+
+async function approvePullRequest({ owner, repo, number }) {
+    const settings = await getSettings();
+    requireToken(settings);
+
+    const path = `/repos/${owner}/${repo}/pulls/${number}`;
+    const pullRequest = await githubRequest(settings.token, path);
+
+    if (pullRequest.state !== 'open') {
+        throw new Error('Cette PR est fermee ou deja mergee.');
+    }
+
+    const user = await githubRequest(settings.token, '/user');
+    if (pullRequest.user.login.toLowerCase() === user.login.toLowerCase()) {
+        throw new Error("Tu ne peux pas approuver ta propre PR.");
+    }
+
+    const review = await githubRequest(settings.token, `${path}/reviews`, {
+        method: 'POST',
+        body: JSON.stringify({ event: 'APPROVE', commit_id: pullRequest.head.sha })
+    });
+
+    if (review.state !== 'APPROVED') {
+        throw new Error("GitHub n'a pas confirme l'approbation de la PR.");
+    }
+
+    return { login: user.login };
+}
+
+function approveOnce(pullRequest) {
+    const key = `${pullRequest.owner}/${pullRequest.repo}/${pullRequest.number}`;
+    if (!approvalRequests.has(key)) {
+        const request = approvePullRequest(pullRequest).finally(() => approvalRequests.delete(key));
+        approvalRequests.set(key, request);
+    }
+    return approvalRequests.get(key);
+}
+
 async function applyMember(settings, { owner, repo, number }, login, state) {
     const key = login.toLowerCase();
     const done = [];
@@ -313,6 +352,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'GET_BOARD') {
         buildBoard(message.payload)
             .then((board) => sendResponse({ ok: true, ...board }))
+            .catch((error) => sendResponse({ ok: false, error: error.message }));
+        return true;
+    }
+
+    if (message.type === 'APPROVE_PR') {
+        approveOnce(message.payload)
+            .then((result) => sendResponse({ ok: true, ...result }))
             .catch((error) => sendResponse({ ok: false, error: error.message }));
         return true;
     }

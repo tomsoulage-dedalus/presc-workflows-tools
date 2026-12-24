@@ -75,6 +75,7 @@
     display: none;
 }
 
+.gh-pr-approve,
 .gh-pr-random {
     display: flex;
     align-items: center;
@@ -91,6 +92,22 @@
     border-radius: 6px;
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.gh-pr-approve {
+    margin-bottom: 8px;
+    color: #ffffff;
+    background-color: var(--bgColor-success-emphasis, #1f883d);
+}
+
+.gh-pr-approve:hover:not(:disabled) {
+    background-color: var(--bgColor-success-emphasis, #1a7f37);
+    filter: brightness(0.95);
+}
+
+.gh-pr-approve:disabled {
+    cursor: default;
+    opacity: 0.6;
 }
 
 .gh-pr-random[hidden] {
