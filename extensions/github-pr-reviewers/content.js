@@ -17,6 +17,46 @@ let busy = false;
 let currentPageKey = null;
 let pageGeneration = 0;
 let boardRequestId = 0;
+let approving = false;
+let approved = false;
+
+function renderApprovalButton(panel) {
+    const button = panel.querySelector('.gh-pr-approve');
+    button.disabled = approving || approved;
+    button.textContent = approving ? 'Approbation en cours...' : approved ? 'PR approuvee' : 'Approuver la PR';
+}
+
+async function onApproveClick() {
+    const pullRequest = parsePullRequestUrl();
+    if (!pullRequest || approving || approved) {
+        return;
+    }
+
+    const generation = pageGeneration;
+    approving = true;
+    renderApprovalButton(document.getElementById(PANEL_ID));
+    const response = await sendMessage({ type: 'APPROVE_PR', payload: pullRequest });
+
+    if (!isCurrentPage(pullRequest, generation)) {
+        return;
+    }
+
+    approving = false;
+    approved = response.ok;
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) {
+        renderApprovalButton(panel);
+    }
+    showToast({
+        title: response.ok ? 'PR approuvee' : "Echec de l'approbation",
+        detail: response.ok ? 'Revue Approve publiee sur GitHub.' : response.error,
+        login: response.login,
+        isError: !response.ok
+    });
+    if (response.ok) {
+        loadBoard(true);
+    }
+}
 
 // Volontairement limite a l'onglet "Conversation" (celui qui porte la sidebar
 // Reviewers / Assignees) : pas de panneau sur /files, /commits, /checks...
@@ -106,6 +146,7 @@ function createPanel() {
         '<span class="gh-pr-panel__title">Equipe</span>' +
         '<button type="button" class="gh-pr-panel__refresh" title="Rafraichir">&#8635;</button>' +
         '</div>' +
+        '<button type="button" class="gh-pr-approve" title="Publier une revue Approve avec le compte du token GitHub, sans fusionner la PR">Approuver la PR</button>' +
         '<button type="button" class="gh-pr-random" hidden>' +
         '<span class="gh-pr-random__dice">&#127922;</span>' +
         '<span class="gh-pr-random__label">Au hasard</span>' +
@@ -115,6 +156,8 @@ function createPanel() {
         '<p class="gh-pr-panel__message"></p>';
 
     panel.querySelector('.gh-pr-panel__refresh').addEventListener('click', () => loadBoard(true));
+    panel.querySelector('.gh-pr-approve').addEventListener('click', onApproveClick);
+    renderApprovalButton(panel);
     panel.querySelector('.gh-pr-random').addEventListener('click', () => onRandomClick());
     panel.querySelector('.gh-pr-random--subset').addEventListener('click', openRandomPicker);
 
@@ -480,6 +523,8 @@ function mountPanel() {
         currentPageKey = pageKey;
         currentBoard = null;
         busy = false;
+        approving = false;
+        approved = false;
         ++pageGeneration;
         ++boardRequestId;
         removePanel();

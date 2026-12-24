@@ -10,6 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 function background({
     status = 200, headers = {}, failReviews = false, settings = {}, random = 0,
+    user = { login: 'reviewer' }, approvalStatus = 200, approvalState = 'APPROVED',
     state = { user: { login: 'author' }, requested_reviewers: [], assignees: [] }, reviews = []
 } = {}) {
     let listener;
@@ -38,6 +39,13 @@ function background({
                     state.requested_reviewers = body.reviewers.map((login) => ({ login }));
                 } else if (url.endsWith('/assignees')) {
                     state.assignees = body.assignees.map((login) => ({ login }));
+                } else if (url.endsWith('/reviews')) {
+                    return {
+                        ok: approvalStatus === 200, status: approvalStatus,
+                        headers: new Headers(),
+                        text: async () => JSON.stringify(approvalStatus === 200
+                            ? { state: approvalState } : { message: 'Review cannot be submitted' })
+                    };
                 } else {
                     assert.fail(`Unexpected write: ${url}`);
                 }
@@ -45,7 +53,7 @@ function background({
             const isReviews = url.includes('/reviews?');
             const code = !failReviews || isReviews ? status : 200;
             const body = code !== 200 ? { message: 'Not Found' } :
-                isReviews ? reviews : state;
+                url.endsWith('/user') ? user : isReviews ? reviews : state;
             return {
                 ok: code === 200,
                 status: code,
@@ -140,6 +148,52 @@ test('rejects empty or malformed selections before making API calls', async () =
         assert.equal(result.ok, false);
         assert.match(result.error, /Selection invalide/);
         assert.deepEqual(app.calls, []);
+    }
+});
+
+test('one-click approval submits an APPROVE review for the current head, without assignment or merge', async () => {
+    const app = background({
+        state: { state: 'open', user: { login: 'author' }, head: { sha: 'current-head' } },
+        settings: { team: [], addReviewer: false, addAssignee: false }
+    });
+    const results = await Promise.all([app.send('APPROVE_PR'), app.send('APPROVE_PR')]);
+    assert.ok(results.every((result) => result.ok && result.login === 'reviewer'));
+    assert.deepEqual(app.calls, [
+        'https://api.github.com/repos/example/private/pulls/42',
+        'https://api.github.com/user',
+        'https://api.github.com/repos/example/private/pulls/42/reviews'
+    ]);
+    assert.deepEqual(app.writes, [{
+        url: 'https://api.github.com/repos/example/private/pulls/42/reviews',
+        method: 'POST', body: { event: 'APPROVE', commit_id: 'current-head' }
+    }]);
+});
+
+test('approval rejects missing tokens, closed PRs and the token account own PR without writing', async () => {
+    for (const [options, pattern] of [
+        [{ settings: { token: '' } }, /Aucun token/],
+        [{ state: { state: 'closed' } }, /fermee ou deja mergee/],
+        [{ state: { state: 'open', user: { login: 'REVIEWER' } } }, /propre PR/]
+    ]) {
+        const app = background(options);
+        const result = await app.send('APPROVE_PR');
+        assert.equal(result.ok, false);
+        assert.match(result.error, pattern);
+        assert.deepEqual(app.writes, []);
+    }
+});
+
+test('approval failures are reported and can be retried without claiming success', async () => {
+    for (const options of [{ approvalStatus: 422 }, { approvalState: 'PENDING' }]) {
+        const app = background({
+            ...options, state: { state: 'open', user: { login: 'author' }, head: { sha: 'head' } }
+        });
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const result = await app.send('APPROVE_PR');
+            assert.equal(result.ok, false);
+            assert.match(result.error, /HTTP 422|pas confirme/);
+        }
+        assert.equal(app.writes.length, 2);
     }
 });
 
@@ -248,10 +302,13 @@ test('reviewers panel follows soft navigation, DOM replacements and out-of-order
 
                 panel().querySelector('.gh-pr-member').click();
                 const oldAction = request('2', 'ADD_MEMBER');
+                panel().querySelector('.gh-pr-approve').click();
+                const oldApproval = request('2', 'APPROVE_PR');
                 navigate('/example/private/pull/3', 'turbo:load');
                 await wait();
                 reply(request('3'), 'Third PR');
                 reply(oldAction, 'Stale assignment');
+                oldApproval.callback({ ok: true, login: 'reviewer' });
                 await wait();
                 check(hasLabel('Third PR'), 'Ignore assignment results after navigation');
                 check(!document.getElementById('gh-pr-reviewers-toast'), 'No stale success toast on another PR');
@@ -268,6 +325,34 @@ test('reviewers panel follows soft navigation, DOM replacements and out-of-order
                 reply(oldRandom, 'Stale random assignment');
                 await wait(1000);
                 check(hasLabel('Fourth PR'), 'Ignore responses targeting detached panels or an old random draw');
+
+                const approve = () => panel().querySelector('.gh-pr-approve');
+                check(!approve().disabled, 'Approval starts enabled on a new PR');
+                approve().click();
+                approve().click();
+                check(approve().disabled, 'Disable approval while submitting');
+                check(requests.filter(item => item.type === 'APPROVE_PR' && item.payload.number === '4').length === 1,
+                    'One click submits exactly one review, with no confirmation dialog or duplicate');
+                request('4', 'APPROVE_PR').callback({ ok: false, error: 'Missing write permission' });
+                await wait();
+                check(!approve().disabled, 'Allow retry after failure');
+                check(document.getElementById('gh-pr-reviewers-toast').textContent.includes('Missing write permission'),
+                    'Show the GitHub error');
+                approve().click();
+                const approval = request('4', 'APPROVE_PR');
+                root.innerHTML = '<div data-testid="sidebar-section-reviewers"></div>';
+                await wait();
+                check(approve().disabled, 'Remounting preserves a pending approval');
+                approval.callback({ ok: true, login: 'reviewer' });
+                await wait();
+                check(approve().disabled && approve().textContent === 'PR approuvee', 'Confirm success in the button');
+                check(document.getElementById('gh-pr-reviewers-toast').textContent.includes('Revue Approve publiee'),
+                    'Confirm publication in a toast');
+                reply(request('4'), 'Approved fourth PR');
+                await wait();
+                root.innerHTML = '<div data-testid="sidebar-section-reviewers"></div>';
+                await wait();
+                check(approve().disabled, 'DOM replacement must not allow another approval after success');
 
                 navigate('/example/private/pull/4/files');
                 await wait();
