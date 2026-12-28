@@ -1,21 +1,12 @@
 # presc-workflows-tools
 
-Outils de développement pour ORME Prescription : skills GitHub Copilot CLI,
-scripts utilitaires et extensions Chrome.
+Outils de développement pour ORME Prescription : scripts utilitaires et
+extensions Chrome.
 
 | Documentation | Description |
 |---|---|
-| [Skills](skills/README.md) | Skills GitHub Copilot CLI |
 | [Scripts](scripts/README.md) | Scripts utilitaires et documentation d'utilisation |
 | [Extensions](extensions/README.md) | Extensions Chrome : reviewers GitHub, liens Jira, root causes et debug EDP |
-
-## Skills
-
-Les skills de workflow (`task-analyze`, `task-implement`, `task-test`,
-`code-review`, `pr-create`, …) sont retirés : analyse, implémentation, tests,
-review et PR se font par demande directe à l'agent, qui lit les instructions
-d'`orme-prescription`. Seul `gsupport-analyze` est conservé.
-Voir le [catalogue](skills/README.md).
 
 ## Extensions disponibles
 
